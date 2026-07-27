@@ -11,10 +11,7 @@ import com.aventstack.extentreports.ExtentTest;
 import io.appium.java_client.AppiumDriver;
 import org.testng.Assert;
 import org.testng.ITestResult;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.AfterMethod;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.*;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -22,6 +19,7 @@ import java.io.IOException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 
 // Defines the BaseTest class which serves as a base class for all test classes
@@ -71,36 +69,45 @@ public class BaseTest {
     {
         String testName = result.getMethod().getMethodName();
         try{
-            if(result.getStatus() == ITestResult.FAILURE){
-                if(result.getThrowable()!=null)
-                {
+            if (result.getStatus() == ITestResult.FAILURE) {
+                if (result.getThrowable() != null) {
                     extentTest.fail(result.getThrowable());
-                }
-                else{
+                } else {
                     extentTest.fail("Test failed");
                 }
 
                 AppiumDriver driver = DriverFactory.getDriver();
-                if(driver!=null){
-                    ScreenshotUtils.captureScreenShot(driver,testName);
+                if (driver != null) {
+                    ScreenshotUtils.captureScreenShot(driver, testName);
                 }
-                File originalScreenshot = new File("screenshots/"+testName+".png");
-                if (originalScreenshot.exists()){
-                    Path reportScreenshotFolder = Path.of("target","reports","screenshots");
+                File originalScreenshot = new File("screenshots/" + testName + ".png");
+                if (originalScreenshot.exists()) {
+                    Path reportScreenshotFolder = Path.of("target", "reports", "screenshots");
                     Files.createDirectories(reportScreenshotFolder);
+
+                    Path reportScreenshot = reportScreenshotFolder.resolve(testName + ".png");
+                    Files.copy(originalScreenshot.toPath(), reportScreenshot, StandardCopyOption.REPLACE_EXISTING);
+
+                    extentTest.addScreenCaptureFromPath("screenshots/" + testName + ".png", "Failure Screenshot");
+                    extentTest.info("Screenshot attached successfully");
+                } else {
+                    extentTest.warning("Screenshot was not created: " + originalScreenshot.getAbsolutePath());
                 }
+            } else if (result.getStatus() == ITestResult.SUCCESS) {
+                extentTest.pass("Test passed successfully");
+            } else if (result.getStatus() == ITestResult.SKIP) {
+                extentTest.pass("Test was Skipped");
             }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        } catch (Exception e) {
+            System.out.println("Could not attach screenshot: " + e.getMessage());
+            e.printStackTrace();
         }
     }
 
-
-
-
-
-
-
+    @AfterSuite
+    public void generateReport() {
+        ExtentReportManager.getExtentReports().flush();
+    }
 
     public void LoginToNdosiAutomation() {
         loginPage.clickBurgerMenuButton();
@@ -126,6 +133,5 @@ public class BaseTest {
     public void tearDown(){
         DriverFactory.quitDriver();
     }
-
 
 }
